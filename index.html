@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Realkss Uploader Wah</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
+*{box-sizing:border-box;}body,html{margin:0;padding:0;height:100%;font-family:'Inter',sans-serif;background:linear-gradient(270deg,#667eea,#764ba2,#667eea);background-size:600% 600%;animation:gradientBG 20s ease infinite;color:#222;overflow:hidden;}
+@keyframes gradientBG{0%{background-position:0% 50%}50%{background-position:100% 50%}100%{background-position:0% 50%}}
+#particle-canvas{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:0;}
+.container{position:relative;z-index:1;background:rgba(255 255 255 / 0.95);border-radius:20px;box-shadow:0 20px 50px rgba(0,0,0,0.15);max-width:700px;width:90%;margin:3rem auto;padding:2.5rem 2rem;display:flex;flex-direction:column;gap:1.5rem;}
+h1{text-align:center;color:#2d3748;font-size:2.25rem;font-weight:700;margin:0;user-select:none;}
+.drop-zone{border:3px dashed #a0aec0;border-radius:20px;padding:3rem 2rem;text-align:center;cursor:pointer;transition:.3s;user-select:none;background:#f7fafc;box-shadow: inset 0 0 15px rgba(160,160,160,0.1);}
+.drop-zone.dragover{border-color:#667eea;background:#ebf4ff;box-shadow:0 0 20px rgba(102,126,234,0.5);}
+.drop-zone svg{width:56px;height:56px;margin-bottom:1rem;fill:#667eea;transition:.3s;}
+.drop-zone.dragover svg{transform:scale(1.15) rotate(5deg);}
+.preview-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:1rem;}
+.file-card{background:#edf2f7;border-radius:16px;padding:1rem;box-shadow:0 4px 12px rgba(0,0,0,0.07);display:flex;flex-direction:column;align-items:center;gap:.5rem;position:relative;transition:.3s;}
+.file-card:hover{box-shadow:0 8px 24px rgba(0,0,0,0.12);}
+.file-thumb{width:100%;height:90px;border-radius:12px;object-fit:cover;background:#cbd5e0;}
+.file-name{font-size:.95rem;font-weight:600;color:#2d3748;text-align:center;word-break:break-word;}
+.file-size{font-size:.85rem;color:#718096;}
+.progress-wrapper{width:100%;background:#e2e8f0;border-radius:12px;height:10px;overflow:hidden;margin-top:.5rem;}
+.progress-bar{height:100%;width:0%;background:#667eea;transition:.3s;}
+.copy-btn{margin-top:5px;padding:.5rem 1rem;border:none;background:#48bb78;color:white;border-radius:12px;cursor:pointer;font-size:.9rem;transition:.3s;}
+.copy-btn:hover{background:#38a169;}
+.buttons{display:flex;gap:1rem;justify-content:center;}
+button{flex:1;background:#667eea;color:white;border:none;font-weight:600;font-size:1.1rem;padding:.85rem 2.5rem;border-radius:16px;cursor:pointer;transition:.3s;}
+button:disabled{background:#a0aec0;cursor:not-allowed;}
+button.reset{background:#e53e3e;}
+button.reset:hover:not(:disabled){background:#c53030;}
+.message{text-align:center;font-weight:600;font-size:1.1rem;padding:1rem 1.25rem;border-radius:16px;display:none;user-select:none;}
+.message.success{background:#38a169;color:#f0fff4;}
+.message.error{background:#e53e3e;color:#fff5f5;}
+</style>
+</head>
+<body>
+<canvas id="particle-canvas" aria-hidden="true"></canvas>
+<main class="container">
+<h1>Realkss Uploader Wah</h1>
+<label class="drop-zone">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M19.35 10.04A7.49 7.49 0 0 0 5.5 9a6.5 6.5 0 0 0 0 13h13a4.5 4.5 0 0 0 1.85-8.96zM12 3v9m0 0-3-3m3 3 3-3"/></svg>
+<p>Seret & lepas file atau klik untuk pilih (maks 100MB)</p>
+<input type="file" id="fileInput" multiple>
+</label>
+<section class="preview-grid"></section>
+<div class="buttons">
+<button class="reset" id="resetBtn" disabled>Reset</button>
+<button id="uploadBtn" disabled>Upload Semua</button>
+</div>
+<div class="message"></div>
+</main>
+
+<script>
+const canvas=document.getElementById('particle-canvas'),ctx=canvas.getContext('2d');let w,h,particles=[];
+function resize(){w=window.innerWidth;h=window.innerHeight;canvas.width=w;canvas.height=h;}
+class Particle{constructor(){this.reset();}reset(){this.x=Math.random()*w;this.y=Math.random()*h;this.size=1+Math.random()*2;this.speedX=(Math.random()-0.5)*0.3;this.speedY=(Math.random()-0.5)*0.3;this.opacity=0.1+Math.random()*0.3;}update(){this.x+=this.speedX;this.y+=this.speedY;if(this.x<0||this.x>w||this.y<0||this.y>h)this.reset();}draw(){ctx.beginPath();ctx.fillStyle=`rgba(102,126,234,${this.opacity})`;ctx.shadowColor=`rgba(102,126,234,${this.opacity})`;ctx.shadowBlur=4;ctx.arc(this.x,this.y,this.size,0,Math.PI*2);ctx.fill();}}
+function initParticles(c=80){particles=[];for(let i=0;i<c;i++)particles.push(new Particle());}
+function animate(){ctx.clearRect(0,0,w,h);particles.forEach(p=>{p.update();p.draw();});requestAnimationFrame(animate);}
+window.addEventListener('resize',()=>{resize();initParticles();});resize();initParticles();animate();
+
+// Upload logic
+const dropZone=document.querySelector('.drop-zone'),
+fileInput=document.getElementById('fileInput'),
+previewGrid=document.querySelector('.preview-grid'),
+uploadBtn=document.getElementById('uploadBtn'),
+resetBtn=document.getElementById('resetBtn'),
+message=document.querySelector('.message');
+let filesToUpload=[];
+
+function formatBytes(b){if(b===0)return'0 Bytes';const k=1024,s=['Bytes','KB','MB','GB'];let i=Math.floor(Math.log(b)/Math.log(k));return(b/Math.pow(k,i)).toFixed(2)+' '+s[i];}
+function clearMessage(){message.style.display='none';message.className='message';message.textContent='';}
+function showMessage(text,type='success'){message.style.display='block';message.className='message '+(type==='error'?'error':'success');message.textContent=text;}
+
+function createFileCard(file,index){
+  const card=document.createElement('div');card.className='file-card';card.dataset.index=index;
+  let thumb;
+  if(file.type.startsWith('image/')){thumb=document.createElement('img');thumb.className='file-thumb';thumb.src=URL.createObjectURL(file);thumb.onload=()=>URL.revokeObjectURL(thumb.src);}
+  else if(file.type.startsWith('video/')){thumb=document.createElement('video');thumb.className='file-thumb';thumb.src=URL.createObjectURL(file);thumb.controls=false;thumb.onload=()=>URL.revokeObjectURL(thumb.src);}
+  else{thumb=document.createElement('div');thumb.className='file-thumb';thumb.textContent='FILE';thumb.style.display='flex';thumb.style.alignItems='center';thumb.style.justifyContent='center';thumb.style.color='#718096';}
+  card.appendChild(thumb);
+  const name=document.createElement('p');name.className='file-name';name.textContent=file.name;card.appendChild(name);
+  const size=document.createElement('p');size.className='file-size';size.textContent=formatBytes(file.size);card.appendChild(size);
+  const progWrap=document.createElement('div');progWrap.className='progress-wrapper';
+  const progBar=document.createElement('div');progBar.className='progress-bar';progWrap.appendChild(progBar);card.appendChild(progWrap);
+  const copyBtn=document.createElement('button');copyBtn.className='copy-btn';copyBtn.textContent='Copy URL';copyBtn.disabled=true;copyBtn.onclick=()=>{navigator.clipboard.writeText(copyBtn.dataset.url); alert('URL disalin!');};card.appendChild(copyBtn);
+  return card;
+}
+
+function updatePreview(){previewGrid.innerHTML='';filesToUpload.forEach((f,i)=>{previewGrid.appendChild(createFileCard(f,i));});}
+function resetAll(){filesToUpload=[];fileInput.value='';updatePreview();uploadBtn.disabled=true;resetBtn.disabled=true;clearMessage();}
+
+dropZone.addEventListener('click',()=>fileInput.click());
+dropZone.addEventListener('dragover',e=>{e.preventDefault();dropZone.classList.add('dragover');});
+dropZone.addEventListener('dragleave',e=>{e.preventDefault();dropZone.classList.remove('dragover');});
+dropZone.addEventListener('drop',e=>{e.preventDefault();dropZone.classList.remove('dragover');filesToUpload=[...e.dataTransfer.files];updatePreview();uploadBtn.disabled=filesToUpload.length>0;resetBtn.disabled=filesToUpload.length>0;});
+fileInput.addEventListener('change',()=>{filesToUpload=[...fileInput.files];updatePreview();uploadBtn.disabled=filesToUpload.length>0;resetBtn.disabled=filesToUpload.length>0;});
+resetBtn.addEventListener('click',resetAll);
+
+uploadBtn.addEventListener('click',async()=>{
+  if(filesToUpload.length===0)return;
+  uploadBtn.disabled=true;resetBtn.disabled=true;clearMessage();
+  for(let i=0;i<filesToUpload.length;i++){
+    const file=filesToUpload[i];
+    const card=previewGrid.querySelector(`.file-card[data-index="${i}"]`);
+    const progBar=card.querySelector('.progress-bar');
+    const copyBtn=card.querySelector('.copy-btn');
+    const formData=new FormData();
+    formData.append('fileToUpload',file);
+    formData.append('reqtype','fileupload');
+    try{
+      const xhr=new XMLHttpRequest();
+      xhr.open('POST','https://catbox.moe/user/api.php',true);
+      xhr.upload.onprogress=(e)=>{if(e.lengthComputable){let percent=Math.round((e.loaded/e.total)*100);progBar.style.width=percent+'%';}}
+      xhr.onload=()=>{if(xhr.status===200){const url=xhr.responseText.trim();copyBtn.dataset.url=url;copyBtn.disabled=false;progBar.style.width='100%';showMessage('Upload berhasil! '+url);}else{showMessage('Gagal upload file','error');}}
+      xhr.send(formData);
+    }catch(err){showMessage('Error: '+err,'error');}
+  }
+  uploadBtn.disabled=false;resetBtn.disabled=false;
+});
+</script>
+</body>
+</html>
